@@ -1,0 +1,114 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-06-23 15:31:06.704817",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "app_name",
+  "description",
+  "github_url",
+  "category",
+  "stars",
+  "last_commit",
+  "section_break_mixn",
+  "is_installed",
+  "is_archived",
+  "last_refreshed"
+ ],
+ "fields": [
+  {
+   "fieldname": "app_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "App Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Description"
+  },
+  {
+   "fieldname": "github_url",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "GitHub URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "options": "HR\nFinance\nPOS\nHealthcare\nUtility\nIntegration\nEducation\nOther"
+  },
+  {
+   "fieldname": "stars",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Stars",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_commit",
+   "fieldtype": "Date",
+   "label": "Last Commit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_mixn",
+   "fieldtype": "Section Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_installed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Installed",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_archived",
+   "fieldtype": "Check",
+   "label": "Is Archived",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "last_refreshed",
+   "fieldtype": "Check",
+   "label": "Last Refreshed",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-06-23 15:34:24.961434",
+ "modified_by": "Administrator",
+ "module": "Marketplace",
+ "name": "Marketplace App",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
