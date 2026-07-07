@@ -248,34 +248,118 @@ class MarketplacePage {
 	}
 
 	install_app(app_name, github_url, btn) {
-		frappe.confirm(
-			`Install <b>${app_name}</b>?<br><br>
-            This will run:<br>
-            <code>bench get-app ${github_url}</code><br>
-            <code>bench install-app ${app_name}</code><br>
-            <code>bench migrate</code><br><br>
-            This may take a few minutes.`,
-			() => {
-				btn.text('Installing...').prop('disabled', true);
+		// For self-hosted: show commands to copy instead of auto-running
+		const site_name = frappe.boot.sitename || window.location.hostname;
 
-				frappe.call({
-					method: 'marketplace.api.installer.install_app',
-					args: { app_name, github_url },
-					callback: (r) => {
-						if (r.message && r.message.success) {
-							this.poll_install_status(
-								r.message.log_name,
-								app_name,
-								btn
-							);
-						} else {
-							frappe.msgprint('Failed to start install.');
-							btn.text('Install').prop('disabled', false);
-						}
-					}
-				});
-			}
-		);
+		const dialog = new frappe.ui.Dialog({
+			title: `Install ${app_name}`,
+			fields: [
+				{
+					fieldtype: 'HTML',
+					fieldname: 'instructions',
+					options: `
+						<div style="padding: 8px 0;">
+							<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+								Run these commands in your bench directory:
+							</p>
+
+							<div style="margin-bottom:12px;">
+								<div style="font-size:11px;font-weight:500;
+									color:var(--text-muted);margin-bottom:4px;">
+									STEP 1 — Get the app
+								</div>
+								<div style="display:flex;gap:8px;align-items:center;">
+									<code id="cmd1" style="flex:1;background:var(--fg-color);
+										border:1px solid var(--border-color);
+										border-radius:6px;padding:10px 12px;
+										font-size:13px;display:block;word-break:break-all;">
+										bench get-app ${github_url}
+									</code>
+									<button class="btn btn-xs btn-default"
+										onclick="
+											navigator.clipboard.writeText('bench get-app ${github_url}');
+											this.textContent='Copied!';
+											setTimeout(()=>this.textContent='Copy',1500);
+										">Copy</button>
+								</div>
+							</div>
+
+							<div style="margin-bottom:12px;">
+								<div style="font-size:11px;font-weight:500;
+									color:var(--text-muted);margin-bottom:4px;">
+									STEP 2 — Install on your site
+								</div>
+								<div style="display:flex;gap:8px;align-items:center;">
+									<code style="flex:1;background:var(--fg-color);
+										border:1px solid var(--border-color);
+										border-radius:6px;padding:10px 12px;
+										font-size:13px;display:block;word-break:break-all;">
+										bench --site ${site_name} install-app ${app_name.toLowerCase().replace(/ /g,'_')}
+									</code>
+									<button class="btn btn-xs btn-default"
+										onclick="
+											navigator.clipboard.writeText('bench --site ${site_name} install-app ${app_name.toLowerCase().replace(/ /g,'_')}');
+											this.textContent='Copied!';
+											setTimeout(()=>this.textContent='Copy',1500);
+										">Copy</button>
+								</div>
+							</div>
+
+							<div style="margin-bottom:12px;">
+								<div style="font-size:11px;font-weight:500;
+									color:var(--text-muted);margin-bottom:4px;">
+									STEP 3 — Run migration
+								</div>
+								<div style="display:flex;gap:8px;align-items:center;">
+									<code style="flex:1;background:var(--fg-color);
+										border:1px solid var(--border-color);
+										border-radius:6px;padding:10px 12px;
+										font-size:13px;display:block;word-break:break-all;">
+										bench --site ${site_name} migrate
+									</code>
+									<button class="btn btn-xs btn-default"
+										onclick="
+											navigator.clipboard.writeText('bench --site ${site_name} migrate');
+											this.textContent='Copied!';
+											setTimeout(()=>this.textContent='Copy',1500);
+										">Copy</button>
+								</div>
+							</div>
+
+							<div style="margin-bottom:12px;">
+								<div style="font-size:11px;font-weight:500;
+									color:var(--text-muted);margin-bottom:4px;">
+									STEP 4 — Restart bench
+								</div>
+								<div style="display:flex;gap:8px;align-items:center;">
+									<code style="flex:1;background:var(--fg-color);
+										border:1px solid var(--border-color);
+										border-radius:6px;padding:10px 12px;
+										font-size:13px;display:block;">
+										bench restart
+									</code>
+									<button class="btn btn-xs btn-default"
+										onclick="
+											navigator.clipboard.writeText('bench restart');
+											this.textContent='Copied!';
+											setTimeout(()=>this.textContent='Copy',1500);
+										">Copy</button>
+								</div>
+							</div>
+
+							<div style="background:#E1F5EE;border-left:3px solid #1D9E75;
+								padding:10px 14px;border-radius:0 6px 6px 0;
+								font-size:12px;color:#085041;margin-top:8px;">
+								💡 Run all commands from your <b>frappe-bench</b> directory
+							</div>
+						</div>
+					`
+				}
+			],
+			primary_action_label: 'Done',
+			primary_action: () => dialog.hide()
+		});
+		dialog.show();
 	}
 
 	poll_install_status(log_name, app_name, btn) {

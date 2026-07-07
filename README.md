@@ -1,33 +1,50 @@
-### Marketplace
+cat > apps/marketplace/README.md << 'EOF'
+# Frappe Marketplace Connector
 
-Frappe App Marketplace Connector
+Browse and install 470+ Frappe community apps directly from inside Frappe Desk.
 
-### Installation
+## Features
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
+- 🔍 Search 470+ apps from awesome-frappe + GitHub topic search
+- 📦 One-click install commands (copy & run in terminal)
+- ⭐ Sorted by GitHub stars
+- 🏷️ Category filters (HR, Finance, POS, Healthcare, Education...)
+- 🔄 Daily auto-refresh from GitHub
+- ✅ Shows which apps are already installed on your site
 
-```bash
-cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch develop
-bench install-app marketplace
-```
-
-### Contributing
-
-This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
+## Installation
 
 ```bash
-cd apps/marketplace
-pre-commit install
+bench get-app https://github.com/Cruze08/marketplace
+bench --site yoursite install-app marketplace
+bench --site yoursite migrate
+bench restart
 ```
 
-Pre-commit is configured to use the following tools for checking and formatting your code:
+## First Run
 
-- ruff
-- eslint
-- prettier
-- pyupgrade
+After installation, refresh the app catalog:
 
-### License
+```bash
+bench --site yoursite console
+```
 
-mit
+```python
+import marketplace.api.github as g
+g.refresh_full_catalog()
+```
+
+## Usage
+
+Awesome Bar → **App Marketplace**
+
+## Tech Stack
+
+- Python (Frappe Framework)
+- GitHub REST API + awesome-frappe
+- Vanilla JS (Frappe Page)
+
+## License
+
+MIT
+EOF

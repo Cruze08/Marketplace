@@ -169,9 +169,9 @@ app_license = "mit"
 scheduler_events = {
     "daily": [
         "marketplace.api.github.refresh_app_catalog",
+        "marketplace.api.github.refresh_full_catalog",
     ]
 }
-
 # Testing
 # -------
 

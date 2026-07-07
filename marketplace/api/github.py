@@ -24,6 +24,176 @@ CATEGORY_KEYWORDS = {
 }
 
 
+
+GITHUB_SEARCH_API = "https://api.github.com/search/repositories"
+
+# Add a personal access token to avoid the 60/hour rate limit (6000/hour with token)
+GITHUB_TOKEN = None  # or frappe.conf.get("github_token") if you store it in site_config.json
+
+
+@frappe.whitelist()
+def fetch_github_topic_apps():
+    """
+    Searches GitHub directly for repos tagged with Frappe-related topics.
+    This catches Marketplace apps too, since every Marketplace app
+    must be hosted on a public GitHub repo.
+    """
+    topics = ["frappe-framework", "frappe", "erpnext", "frappe-app"]
+    all_repos = {}
+
+    headers = {"Accept": "application/vnd.github.v3+json"}
+    if GITHUB_TOKEN:
+        headers["Authorization"] = f"token {GITHUB_TOKEN}"
+
+    for topic in topics:
+        page = 1
+        while page <= 5:  # cap at 5 pages (150 repos) per topic to be safe
+            try:
+                resp = requests.get(
+                    GITHUB_SEARCH_API,
+                    params={
+                        "q": f"topic:{topic}",
+                        "sort": "stars",
+                        "order": "desc",
+                        "per_page": 30,
+                        "page": page,
+                    },
+                    headers=headers,
+                    timeout=10,
+                )
+
+                if resp.status_code == 403:
+                    frappe.logger().warning("Marketplace: GitHub rate limit hit, stopping")
+                    break
+
+                if resp.status_code != 200:
+                    break
+
+                data  = resp.json()
+                items = data.get("items", [])
+
+                if not items:
+                    break
+
+                for repo in items:
+                    full_name = repo["full_name"]  # e.g. "frappe/hrms"
+                    # Dedupe across topics
+                    all_repos[full_name] = {
+                        "app_name":    repo["name"],
+                        "github_url":  repo["html_url"],
+                        "description": (repo.get("description") or "")[:500],
+                        "stars":       repo.get("stargazers_count", 0),
+                        "last_commit": (repo.get("pushed_at") or "")[:10],
+                        "is_archived": 1 if repo.get("archived") else 0,
+                    }
+
+                page += 1
+                if len(items) < 30:
+                    break  # last page
+
+            except Exception as e:
+                frappe.log_error(str(e), f"Marketplace: GitHub topic search failed for {topic}")
+                break
+
+    frappe.logger().info(f"Marketplace: Found {len(all_repos)} unique repos via GitHub topics")
+    return list(all_repos.values())
+
+
+@frappe.whitelist()
+def refresh_full_catalog():
+    """
+    Combined refresh: awesome-frappe README + GitHub topic search.
+    This gives you both curated community apps AND official
+    Marketplace apps (since Marketplace requires GitHub hosting).
+    """
+    installed_apps = frappe.get_installed_apps()
+    saved   = 0
+    skipped = 0
+
+    # Source 1 — awesome-frappe README (already working)
+    readme_apps = parse_awesome_frappe_readme()
+
+    # Source 2 — GitHub topic search (NEW — catches Marketplace apps)
+    topic_apps = fetch_github_topic_apps()
+
+    # Merge both sources, GitHub topic data takes priority for stars/dates
+    # since it's always fresh from the API
+    combined = {}
+
+    for app in readme_apps:
+        combined[app["app_name"]] = app
+
+    for app in topic_apps:
+        # Overwrite or add — topic search has live stats
+        combined[app["app_name"]] = app
+
+    frappe.logger().info(f"Marketplace: Combined catalog has {len(combined)} apps")
+
+    for app_name, app_data in combined.items():
+        try:
+            category = detect_category(app_data.get("description", ""))
+            repo_slug = app_data["github_url"].rstrip("/").split("/")[-1].lower().replace("-", "_")
+            is_installed = 1 if repo_slug in installed_apps else 0
+
+            data = {
+                "app_name":       app_name,
+                "description":    app_data.get("description", "")[:500],
+                "github_url":     app_data["github_url"],
+                "category":       category,
+                "stars":          app_data.get("stars", 0),
+                "last_commit":    app_data.get("last_commit"),
+                "is_installed":   is_installed,
+                "is_archived":    app_data.get("is_archived", 0),
+                "last_refreshed": frappe.utils.now_datetime(),
+            }
+
+            existing = frappe.db.exists("Marketplace App", {"app_name": app_name})
+
+            if existing:
+                frappe.db.set_value("Marketplace App", existing, data)
+            else:
+                doc = frappe.new_doc("Marketplace App")
+                doc.update(data)
+                doc.insert(ignore_permissions=True)
+
+            saved += 1
+            if saved % 50 == 0:
+                frappe.db.commit()
+                print(f"Saved {saved}/{len(combined)}...")
+
+        except Exception as e:
+            skipped += 1
+            frappe.log_error(str(e), f"Marketplace: Failed to save {app_name}")
+            continue
+
+    frappe.db.commit()
+    result = {"success": True, "total": len(combined), "saved": saved, "skipped": skipped}
+    print(result)
+    return result
+
+
+def parse_awesome_frappe_readme():
+    """Refactored from your existing refresh_app_catalog — just the parsing part."""
+    import re
+    RAW_URL = "https://raw.githubusercontent.com/gavindsouza/awesome-frappe/main/README.md"
+    resp = requests.get(RAW_URL, timeout=10)
+    readme = resp.text
+
+    pattern = r'-\s+\[([^\]]+)\]\((https://github\.com/[^\)]+)\)\s*[-–—]\s*([^\n]+)'
+    matches = re.findall(pattern, readme)
+
+    apps = []
+    for app_name, github_url, description in matches:
+        apps.append({
+            "app_name":    app_name.strip(),
+            "github_url":  github_url.strip(),
+            "description": description.strip()[:500],
+            "stars":       0,  # will be overwritten if also found via topic search
+            "last_commit": None,
+            "is_archived": 0,
+        })
+    return apps
+
 @frappe.whitelist()
 def get_app_list(search=None, category=None, installed_only=0):
     """
